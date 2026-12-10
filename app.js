@@ -477,6 +477,17 @@ async function evaluar(palabra, alEscuchar) {
             const oido = (f.PronunciationAssessment?.NBestPhonemes || [])[0]?.Phoneme || "";
             return [f.Phoneme || "", nota, ajustada, oido];
           });
+          // Si Azure ha oído otros sonidos que los de la voz de Ollie, la palabra no vale aunque saque buena nota.
+          const esperados = (typeof FONEMAS !== "undefined" && FONEMAS[palabra.toLowerCase()]) || null;
+          if (esperados && fon.length) {
+            if (esperados.length === fon.length) {
+              fon.forEach((f, i) => {
+                if (f[0] !== esperados[i]) { f[3] = f[0]; f[0] = esperados[i]; f[2] = Math.min(f[2], 40); }
+              });
+            } else {
+              fon.forEach((f) => { f[2] = Math.min(f[2], 45); });
+            }
+          }
           const accR = Math.round(acc ?? 0);
           const nota = fon.length ? Math.min(...fon.map((f) => f[2])) : accR;
           ok({ nota, acc: accR, fon, oido: nb.Display || r.text || "" });
