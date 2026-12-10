@@ -176,6 +176,7 @@ function empezar(mision) {
     palabras: mision.palabras.map(([w, pista]) => ({ w, pista, intentos: [] })),
   };
   mostrar("v-practica");
+  abrirMicro().catch(() => { /* se vuelve a pedir al pulsar 🎤 */ });
   pintarPalabra(true);
 }
 
@@ -213,15 +214,17 @@ async function hablar() {
   const p = palabraActual();
   estado.ocupado = true;
   bloquear(true);
-  $("pr-hablar").classList.add("escuchando");
-  $("pr-mensaje").textContent = "I'm listening…";
+  $("pr-mensaje").textContent = "Un momento…";
   try {
-    const r = await evaluar(p.w);
+    const r = await evaluar(p.w, () => {
+      $("pr-hablar").classList.add("escuchando");
+      $("pr-mensaje").textContent = "Now! Say it 🎤";
+    });
     if (r.noOido) {
-      $("pr-mensaje").textContent = "No te he oído. Habla cerca del micro y prueba otra vez.";
+      $("pr-mensaje").textContent = "No te he oído. Pulsa 🎤 y dilo cuando salga «Now!».";
       return;
     }
-    p.intentos.push({ acc: r.acc, fon: r.fon, oido: r.oido });
+    p.intentos.push({ acc: r.acc, accW: r.accW, fon: r.fon, oido: r.oido });
     mostrarResultado(p, r.acc);
   } catch (e) {
     $("pr-mensaje").textContent = explicarError(e);
@@ -275,6 +278,7 @@ function bloquear(si) {
 function mejorDe(p) { return p.intentos.length ? Math.max(...p.intentos.map((i) => i.acc)) : null; }
 
 function terminar() {
+  cerrarMicro();
   const s = estado.sesion;
   const hechas = s.palabras.filter((p) => p.intentos.length);
   const mejores = hechas.map(mejorDe);
@@ -324,7 +328,7 @@ function terminar() {
     [CAMPOS.nota]: String(nota),
     [CAMPOS.resumen]: resumen,
     [CAMPOS.datos]: JSON.stringify({
-      v: 1, fecha: fecha.toISOString(), idioma: IDIOMA, voz: VOZ,
+      v: 2, fecha: fecha.toISOString(), idioma: IDIOMA, voz: VOZ,
       palabras: s.palabras.map((p) => ({ w: p.w, intentos: p.intentos })),
     }),
   };
@@ -409,15 +413,37 @@ async function reproducir(texto) {
   URL.revokeObjectURL(url);
 }
 
-function evaluar(palabra) {
+// El micro se abre una vez por misión y se reutiliza: así no se pierde el principio de la palabra.
+let micro = null;
+
+async function abrirMicro() {
+  if (micro && micro.getAudioTracks().some((t) => t.readyState === "live")) return micro;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("getUserMedia no disponible");
+  micro = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false,
+  });
+  return micro;
+}
+
+function cerrarMicro() {
+  if (micro) micro.getTracks().forEach((t) => t.stop());
+  micro = null;
+}
+
+async function evaluar(palabra, alEscuchar) {
   const S = sdk();
   const cfg = configAzure();
   cfg.speechRecognitionLanguage = IDIOMA;
-  const audio = S.AudioConfig.fromDefaultMicrophoneInput();
+  cfg.setProperty(S.PropertyId.SpeechServiceConnection_InitialSilenceTimeoutMs, "5000");
+  cfg.setProperty(S.PropertyId.Speech_SegmentationSilenceTimeoutMs, "600");
+  cfg.setProperty(S.PropertyId.SpeechServiceConnection_EndSilenceTimeoutMs, "600");
+  const audio = S.AudioConfig.fromStreamInput(await abrirMicro());
   const pa = new S.PronunciationAssessmentConfig(
     palabra, S.PronunciationAssessmentGradingSystem.HundredMark, S.PronunciationAssessmentGranularity.Phoneme, false);
+  pa.phonemeAlphabet = "IPA";
   const reco = new S.SpeechRecognizer(cfg, audio);
   pa.applyTo(reco);
+  reco.sessionStarted = () => { if (alEscuchar) alEscuchar(); };
   return new Promise((ok, mal) => {
     reco.recognizeOnceAsync((r) => {
       try {
@@ -429,9 +455,13 @@ function evaluar(palabra) {
           if (acc === undefined && palabras.length) {
             acc = palabras.reduce((a, w) => a + (w.PronunciationAssessment?.AccuracyScore ?? 0), 0) / palabras.length;
           }
+          if (!palabras.length && !r.text) { ok({ noOido: true }); return; }
           const fon = palabras.flatMap((w) => (w.Phonemes || []).map((f) =>
             [f.Phoneme, Math.round(f.PronunciationAssessment?.AccuracyScore ?? 0)]));
-          ok({ acc: Math.round(acc ?? 0), fon, oido: nb.Display || r.text || "" });
+          const accW = palabras.length
+            ? Math.round(palabras.reduce((a, w) => a + (w.PronunciationAssessment?.AccuracyScore ?? 0), 0) / palabras.length)
+            : null;
+          ok({ acc: Math.round(acc ?? 0), accW, fon, oido: nb.Display || r.text || "" });
         } else if (r.reason === S.ResultReason.NoMatch) {
           ok({ noOido: true });
         } else {
@@ -447,6 +477,8 @@ function explicarError(e) {
   const t = String((e && e.message) || e || "");
   if (/Falta la clave/.test(t)) return "Falta la clave de Azure: pídele a papá que la ponga (⚙️).";
   if (/401|403|Unauthorized|authentication|forbidden/i.test(t)) return "La clave o la región no son correctas (⚙️).";
+  if (/NotReadable|Could not start|in use/i.test(t)) return "El micro lo está usando otro programa: ciérralo y prueba otra vez.";
+  if (/NotFound|Requested device not found/i.test(t)) return "No encuentro ningún micrófono.";
   if (/Permission|NotAllowed|microphone|getUserMedia/i.test(t)) return "Hay que dar permiso al micrófono en el navegador.";
   if (/SDK no cargado|Failed to fetch/i.test(t)) return "No hay conexión a internet.";
   if (/network|websocket|1006/i.test(t)) return "No se puede conectar con Azure: revisa internet o la clave (⚙️).";
@@ -454,8 +486,9 @@ function explicarError(e) {
 }
 
 // ---------- Botones ----------
-$("btn-inicio").onclick = () => { if (!estado.ocupado) arrancar(); };
-$("btn-papa").onclick = () => { if (!estado.ocupado) abrirConfig(); };
+$("btn-inicio").onclick = () => { if (!estado.ocupado) { cerrarMicro(); arrancar(); } };
+$("btn-papa").onclick = () => { if (!estado.ocupado) { cerrarMicro(); abrirConfig(); } };
+document.addEventListener("visibilitychange", () => { if (document.hidden && !estado.ocupado) cerrarMicro(); });
 $("cfg-guardar").onclick = guardarConfig;
 $("cfg-anadir").onclick = anadirJugador;
 $("cfg-nuevo").addEventListener("keydown", (e) => { if (e.key === "Enter") anadirJugador(); });
