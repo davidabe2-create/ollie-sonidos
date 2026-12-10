@@ -7,7 +7,7 @@ const IDIOMA = "en-GB";                 // idioma de la voz modelo
 // y no decía qué sonido falla. en-US da la nota de cada fonema y qué fonema ha oído en su lugar.
 const IDIOMA_EVAL = "en-US";
 // La nota de una palabra es la de su PEOR sonido (la nota global de Azure perdona demasiado: "tree" sacaba 80).
-const BIEN = 75;                        // a partir de aquí: verde, sin pista
+const BIEN = 80;                        // a partir de aquí: verde, sin pista
 const REGULAR = 50;                     // a partir de aquí: ámbar
 // Sonidos británicos que en-US puntúa bajo aunque estén bien (medido con la voz de Ollie el 2026-12-10):
 // nota de cada fonema con la voz modelo. Se suma lo que le falta hasta 100.
@@ -246,7 +246,7 @@ async function hablar() {
 
 function estrellasDe(acc) {
   if (acc >= 85) return 3;
-  if (acc >= 75) return 2;
+  if (acc >= BIEN) return 2;
   if (acc >= 50) return 1;
   return 0;
 }
