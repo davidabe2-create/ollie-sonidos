@@ -301,7 +301,9 @@ function terminar() {
   const resumen = s.palabras.map((p) => {
     if (!p.intentos.length) return `${p.w} (sin hacer)`;
     const notas = p.intentos.map((i) => i.acc).join("→");
+    // Con en-GB Azure no da el nombre del fonema: se dice su posición en la palabra.
     const peores = p.intentos[p.intentos.length - 1].fon
+      .map(([f, a], i) => [f || `sonido ${i + 1}`, a])
       .filter(([, a]) => a < REGULAR).map(([f]) => f);
     return `${p.w} ${notas}` + (peores.length ? ` (falla ${peores.join(" ")})` : "");
   }).join(" | ");
@@ -420,7 +422,8 @@ async function abrirMicro() {
   if (micro && micro.getAudioTracks().some((t) => t.readyState === "live")) return micro;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("getUserMedia no disponible");
   micro = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false,
+    // Sin el procesado de Chrome: con él la palabra llegaba saturada y Azure la descartaba (NoMatch).
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false,
   });
   return micro;
 }
@@ -435,8 +438,7 @@ async function evaluar(palabra, alEscuchar) {
   const cfg = configAzure();
   cfg.speechRecognitionLanguage = IDIOMA;
   cfg.setProperty(S.PropertyId.SpeechServiceConnection_InitialSilenceTimeoutMs, "5000");
-  cfg.setProperty(S.PropertyId.Speech_SegmentationSilenceTimeoutMs, "600");
-  cfg.setProperty(S.PropertyId.SpeechServiceConnection_EndSilenceTimeoutMs, "600");
+  cfg.setProperty(S.PropertyId.Speech_SegmentationSilenceTimeoutMs, "800");  // si no, espera ~8 s de silencio
   const audio = S.AudioConfig.fromStreamInput(await abrirMicro());
   const pa = new S.PronunciationAssessmentConfig(
     palabra, S.PronunciationAssessmentGradingSystem.HundredMark, S.PronunciationAssessmentGranularity.Phoneme, false);
