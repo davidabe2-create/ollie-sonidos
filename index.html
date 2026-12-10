@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ollie's sounds</title>
+<meta name="theme-color" content="#2f5d50">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icono-192.png">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="barra">
+  <button class="icono-btn" id="btn-inicio" aria-label="Inicio">
+    <img src="icono.svg" alt="" width="36" height="36">
+    <span>Ollie's sounds</span>
+  </button>
+  <button class="icono-btn" id="btn-papa" aria-label="Zona de papá">⚙️</button>
+</header>
+
+<main id="app">
+  <!-- Configuración (la primera vez y desde la zona de papá) -->
+  <section id="v-config" class="vista" hidden>
+    <h1>Zona de papá</h1>
+    <div class="tarjeta">
+      <h2>Clave de Azure</h2>
+      <label>Clave
+        <input id="cfg-clave" type="password" autocomplete="off" spellcheck="false" placeholder="Pega aquí la Clave 1">
+      </label>
+      <label>Región
+        <input id="cfg-region" type="text" value="northeurope" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="btn" id="cfg-guardar">Guardar y probar</button>
+      <p id="cfg-estado" class="estado" role="status"></p>
+    </div>
+
+    <div class="tarjeta">
+      <h2>Quién practica en este aparato</h2>
+      <ul id="cfg-jugadores" class="lista-nombres"></ul>
+      <div class="fila">
+        <input id="cfg-nuevo" type="text" placeholder="Nombre" autocomplete="off">
+        <button class="btn secundario" id="cfg-anadir">Añadir</button>
+      </div>
+    </div>
+
+    <div class="tarjeta">
+      <h2>Prueba</h2>
+      <p>Cinco palabras para comprobar si detecta los fallos. Dilas mal a propósito («ni-se», «eschool», «tree»…).</p>
+      <button class="btn secundario" id="cfg-prueba">Hacer la prueba de papá</button>
+    </div>
+
+    <div class="tarjeta">
+      <h2>Historial de este aparato</h2>
+      <div id="cfg-historial"></div>
+      <p class="nota">Los resultados de todos los aparatos se guardan también en tu formulario de Google «Ollie - resultados de pronunciacion».</p>
+    </div>
+  </section>
+
+  <!-- ¿Quién eres? -->
+  <section id="v-quien" class="vista" hidden>
+    <h1>Who are you?</h1>
+    <div id="quien-botones" class="botonera"></div>
+  </section>
+
+  <!-- Misiones -->
+  <section id="v-misiones" class="vista" hidden>
+    <h1 id="misiones-hola"></h1>
+    <p class="sub">Choose your mission</p>
+    <div id="misiones-lista" class="rejilla"></div>
+  </section>
+
+  <!-- Práctica -->
+  <section id="v-practica" class="vista" hidden>
+    <p class="progreso" id="pr-progreso"></p>
+    <div class="palabra" id="pr-palabra"></div>
+    <div class="estrellas" id="pr-estrellas" aria-live="polite"></div>
+    <p class="mensaje" id="pr-mensaje" aria-live="polite"></p>
+    <p class="pista" id="pr-pista" hidden></p>
+    <div class="acciones">
+      <button class="btn redondo" id="pr-escuchar" aria-label="Escuchar">🔊</button>
+      <button class="btn redondo grande" id="pr-hablar" aria-label="Hablar">🎤</button>
+      <button class="btn redondo" id="pr-siguiente" aria-label="Siguiente" hidden>➡️</button>
+    </div>
+  </section>
+
+  <!-- Final -->
+  <section id="v-final" class="vista" hidden>
+    <h1>Well done!</h1>
+    <div class="estrellas grande" id="fin-estrellas"></div>
+    <ul id="fin-lista" class="lista-resultado"></ul>
+    <p class="nota" id="fin-envio"></p>
+    <button class="btn" id="fin-volver">Back to missions</button>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/microsoft-cognitiveservices-speech-sdk@1.53.0/distrib/browser/microsoft.cognitiveservices.speech.sdk.bundle-min.js"></script>
+<script src="palabras.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

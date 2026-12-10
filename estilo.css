@@ -1,0 +1,116 @@
+:root {
+  --fondo: #f6f1e7;
+  --tarjeta: #ffffff;
+  --texto: #2b2a28;
+  --suave: #6b6760;
+  --verde: #2f7d4f;
+  --verde-claro: #dff1e5;
+  --ambar: #b7791f;
+  --ambar-claro: #fbefd9;
+  --rojo: #b4443a;
+  --rojo-claro: #f8e1de;
+  --principal: #2f5d50;
+  --principal-texto: #ffffff;
+  --borde: #e4ddd0;
+  --radio: 18px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--fondo);
+  color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 18px;
+  line-height: 1.4;
+  min-height: 100vh;
+  -webkit-tap-highlight-color: transparent;
+}
+[hidden] { display: none !important; }
+
+.barra {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 16px; background: var(--principal); color: var(--principal-texto);
+}
+.icono-btn {
+  display: flex; align-items: center; gap: 10px; background: none; border: 0;
+  color: inherit; font: inherit; font-weight: 700; font-size: 20px; cursor: pointer; padding: 4px;
+}
+#btn-papa { font-size: 24px; }
+
+main { max-width: 640px; margin: 0 auto; padding: 20px 16px 40px; }
+h1 { font-size: 30px; margin: 8px 0 4px; text-align: center; }
+h2 { font-size: 20px; margin: 0 0 10px; }
+.sub { text-align: center; color: var(--suave); margin: 0 0 20px; }
+
+.tarjeta {
+  background: var(--tarjeta); border: 1px solid var(--borde); border-radius: var(--radio);
+  padding: 16px; margin: 16px 0;
+}
+label { display: block; margin-bottom: 12px; color: var(--suave); font-size: 16px; }
+input {
+  display: block; width: 100%; margin-top: 4px; padding: 12px; font-size: 18px;
+  border: 1px solid var(--borde); border-radius: 12px; background: #fff; color: var(--texto);
+}
+.fila { display: flex; gap: 8px; }
+.fila input { margin-top: 0; }
+
+.btn {
+  border: 0; border-radius: 14px; padding: 14px 20px; font: inherit; font-weight: 700;
+  background: var(--principal); color: var(--principal-texto); cursor: pointer;
+  min-height: 52px; touch-action: manipulation;
+}
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.secundario { background: var(--verde-claro); color: var(--principal); }
+.estado { min-height: 1.4em; margin: 10px 0 0; }
+.estado.ok { color: var(--verde); }
+.estado.mal { color: var(--rojo); }
+.nota { color: var(--suave); font-size: 15px; }
+
+.lista-nombres { list-style: none; padding: 0; margin: 0 0 12px; }
+.lista-nombres li {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 0; border-bottom: 1px solid var(--borde);
+}
+.lista-nombres button { background: none; border: 0; color: var(--rojo); font: inherit; cursor: pointer; }
+
+.botonera { display: grid; gap: 14px; margin-top: 24px; }
+.botonera .btn { font-size: 26px; min-height: 80px; }
+
+.rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.mision {
+  background: var(--tarjeta); border: 2px solid var(--borde); border-radius: var(--radio);
+  padding: 14px 10px; font: inherit; color: var(--texto); cursor: pointer; min-height: 110px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center;
+}
+.mision .num { font-size: 32px; font-weight: 800; color: var(--principal); }
+.mision .tit { font-size: 16px; }
+.mision .hecha { font-size: 14px; color: var(--ambar); min-height: 1.2em; }
+
+.progreso { text-align: center; color: var(--suave); margin: 0; }
+.palabra {
+  text-align: center; font-size: clamp(44px, 14vw, 72px); font-weight: 800;
+  margin: 24px 0 8px; padding: 10px; border-radius: var(--radio); word-break: break-word;
+}
+.palabra.bien { background: var(--verde-claro); color: var(--verde); }
+.palabra.regular { background: var(--ambar-claro); color: var(--ambar); }
+.palabra.mal { background: var(--rojo-claro); color: var(--rojo); }
+.estrellas { text-align: center; font-size: 40px; min-height: 56px; letter-spacing: 6px; }
+.estrellas.grande { font-size: 48px; }
+.mensaje { text-align: center; font-size: 20px; min-height: 1.5em; margin: 6px 0; }
+.pista {
+  background: var(--ambar-claro); border-radius: 14px; padding: 12px 14px; font-size: 18px; text-align: center;
+}
+.acciones { display: flex; justify-content: center; align-items: center; gap: 22px; margin-top: 26px; }
+.btn.redondo { width: 72px; height: 72px; border-radius: 50%; padding: 0; font-size: 30px; }
+.btn.redondo.grande { width: 104px; height: 104px; font-size: 46px; }
+.btn.escuchando { background: var(--rojo); animation: latido 1s infinite; }
+@keyframes latido { 50% { transform: scale(1.08); } }
+
+.lista-resultado { list-style: none; padding: 0; }
+.lista-resultado li {
+  display: flex; justify-content: space-between; padding: 10px 4px; border-bottom: 1px solid var(--borde); font-size: 20px;
+}
+#v-final .btn { display: block; margin: 24px auto 0; }
+
+.hist { font-size: 15px; border-bottom: 1px solid var(--borde); padding: 8px 0; }
+.hist b { font-size: 16px; }
