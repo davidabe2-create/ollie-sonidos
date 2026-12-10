@@ -2,9 +2,18 @@
 
 // ---------- Ajustes fijos ----------
 const VOZ = "en-GB-SoniaNeural";        // voz británica del modelo
-const IDIOMA = "en-GB";                 // pronunciación que se evalúa
-const BIEN = 80;                        // a partir de aquí: verde, sin pista
-const REGULAR = 60;                     // a partir de aquí: ámbar
+const IDIOMA = "en-GB";                 // idioma de la voz modelo
+// Se evalúa con en-US aunque el modelo sea británico: con en-GB la nota no distinguía "three" de "tree"
+// y no decía qué sonido falla. en-US da la nota de cada fonema y qué fonema ha oído en su lugar.
+const IDIOMA_EVAL = "en-US";
+// La nota de una palabra es la de su PEOR sonido (la nota global de Azure perdona demasiado: "tree" sacaba 80).
+const BIEN = 75;                        // a partir de aquí: verde, sin pista
+const REGULAR = 50;                     // a partir de aquí: ámbar
+// Sonidos británicos que en-US puntúa bajo aunque estén bien (medido con la voz de Ollie el 2026-12-10):
+// nota de cada fonema con la voz modelo. Se suma lo que le falta hasta 100.
+const REFERENCIA_GB = {
+  years: [52, 50, 47], sloth: [100, 83, 50, 100], ball: [100, 76, 68], goal: [100, 100, 83],
+};
 const MAX_INTENTOS = 3;
 const FORM = "https://docs.google.com/forms/d/e/1FAIpQLSdiG0hX329SwLOsy06GlnHx38VVBDHMD1xlyhTvT_TqojEnKg/formResponse";
 const CAMPOS = {
@@ -224,8 +233,8 @@ async function hablar() {
       $("pr-mensaje").textContent = "No te he oído. Pulsa 🎤 y dilo cuando salga «Now!».";
       return;
     }
-    p.intentos.push({ acc: r.acc, accW: r.accW, fon: r.fon, oido: r.oido });
-    mostrarResultado(p, r.acc);
+    p.intentos.push({ nota: r.nota, acc: r.acc, fon: r.fon, oido: r.oido });
+    mostrarResultado(p, r.nota);
   } catch (e) {
     $("pr-mensaje").textContent = explicarError(e);
   } finally {
@@ -237,7 +246,7 @@ async function hablar() {
 
 function estrellasDe(acc) {
   if (acc >= 85) return 3;
-  if (acc >= 70) return 2;
+  if (acc >= 75) return 2;
   if (acc >= 50) return 1;
   return 0;
 }
@@ -275,7 +284,8 @@ function bloquear(si) {
 }
 
 // ---------- Final y envío ----------
-function mejorDe(p) { return p.intentos.length ? Math.max(...p.intentos.map((i) => i.acc)) : null; }
+const notaDe = (i) => i.nota ?? i.acc;
+function mejorDe(p) { return p.intentos.length ? Math.max(...p.intentos.map(notaDe)) : null; }
 
 function terminar() {
   cerrarMicro();
@@ -300,11 +310,11 @@ function terminar() {
 
   const resumen = s.palabras.map((p) => {
     if (!p.intentos.length) return `${p.w} (sin hacer)`;
-    const notas = p.intentos.map((i) => i.acc).join("→");
-    // Con en-GB Azure no da el nombre del fonema: se dice su posición en la palabra.
+    const notas = p.intentos.map(notaDe).join("→");
+    // Sonidos flojos del último intento: «θ→t» = tenía que decir θ y se oyó t.
     const peores = p.intentos[p.intentos.length - 1].fon
-      .map(([f, a], i) => [f || `sonido ${i + 1}`, a])
-      .filter(([, a]) => a < REGULAR).map(([f]) => f);
+      .filter(([, , ajustada]) => ajustada < BIEN)
+      .map(([f, , , oido]) => (oido && oido !== f ? `${f}→${oido}` : f));
     return `${p.w} ${notas}` + (peores.length ? ` (falla ${peores.join(" ")})` : "");
   }).join(" | ");
 
@@ -330,7 +340,7 @@ function terminar() {
     [CAMPOS.nota]: String(nota),
     [CAMPOS.resumen]: resumen,
     [CAMPOS.datos]: JSON.stringify({
-      v: 2, fecha: fecha.toISOString(), idioma: IDIOMA, voz: VOZ,
+      v: 3, fecha: fecha.toISOString(), idioma: IDIOMA_EVAL, voz: VOZ,
       palabras: s.palabras.map((p) => ({ w: p.w, intentos: p.intentos })),
     }),
   };
@@ -436,13 +446,14 @@ function cerrarMicro() {
 async function evaluar(palabra, alEscuchar) {
   const S = sdk();
   const cfg = configAzure();
-  cfg.speechRecognitionLanguage = IDIOMA;
+  cfg.speechRecognitionLanguage = IDIOMA_EVAL;
   cfg.setProperty(S.PropertyId.SpeechServiceConnection_InitialSilenceTimeoutMs, "5000");
   cfg.setProperty(S.PropertyId.Speech_SegmentationSilenceTimeoutMs, "800");  // si no, espera ~8 s de silencio
   const audio = S.AudioConfig.fromStreamInput(await abrirMicro());
   const pa = new S.PronunciationAssessmentConfig(
     palabra, S.PronunciationAssessmentGradingSystem.HundredMark, S.PronunciationAssessmentGranularity.Phoneme, false);
   pa.phonemeAlphabet = "IPA";
+  pa.nbestPhonemeCount = 3;  // qué fonemas ha oído en cada posición
   const reco = new S.SpeechRecognizer(cfg, audio);
   pa.applyTo(reco);
   reco.sessionStarted = () => { if (alEscuchar) alEscuchar(); };
@@ -458,12 +469,17 @@ async function evaluar(palabra, alEscuchar) {
             acc = palabras.reduce((a, w) => a + (w.PronunciationAssessment?.AccuracyScore ?? 0), 0) / palabras.length;
           }
           if (!palabras.length && !r.text) { ok({ noOido: true }); return; }
-          const fon = palabras.flatMap((w) => (w.Phonemes || []).map((f) =>
-            [f.Phoneme, Math.round(f.PronunciationAssessment?.AccuracyScore ?? 0)]));
-          const accW = palabras.length
-            ? Math.round(palabras.reduce((a, w) => a + (w.PronunciationAssessment?.AccuracyScore ?? 0), 0) / palabras.length)
-            : null;
-          ok({ acc: Math.round(acc ?? 0), accW, fon, oido: nb.Display || r.text || "" });
+          // Cada fonema: [nombre, nota, nota ajustada al acento británico, fonema que más se ha oído].
+          const ref = REFERENCIA_GB[palabra.toLowerCase()] || [];
+          const fon = palabras.flatMap((w) => w.Phonemes || []).map((f, i) => {
+            const nota = Math.round(f.PronunciationAssessment?.AccuracyScore ?? 0);
+            const ajustada = Math.min(100, nota + (100 - (ref[i] ?? 100)));
+            const oido = (f.PronunciationAssessment?.NBestPhonemes || [])[0]?.Phoneme || "";
+            return [f.Phoneme || "", nota, ajustada, oido];
+          });
+          const accR = Math.round(acc ?? 0);
+          const nota = fon.length ? Math.min(...fon.map((f) => f[2])) : accR;
+          ok({ nota, acc: accR, fon, oido: nb.Display || r.text || "" });
         } else if (r.reason === S.ResultReason.NoMatch) {
           ok({ noOido: true });
         } else {
